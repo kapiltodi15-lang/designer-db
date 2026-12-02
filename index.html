@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interior Designers Database — Area-Wise Directory &amp; Excel Reporting</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M20 48V18a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v30M38 28h8a2 2 0 0 1 2 2v18M16 48h36M26 24h4M26 32h4M26 40h4' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                },
+            },
+        };
+    </script>
+    <link rel="stylesheet" href="css/styles.css" />
+
+    <!-- Zero-Build CDN Dependencies (GitHub Pages Ready) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+    <!-- Shared Area Autocomplete Datalist -->
+    <datalist id="area-suggestions-datalist"></datalist>
+
+    <!-- ======================================================================= -->
+    <!-- TOP HEADER & NAVIGATION                                                 -->
+    <!-- ======================================================================= -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
+                        <i data-lucide="building-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold tracking-tight text-slate-900 leading-tight">Interior Designers DB</h1>
+                        <p class="text-xs text-slate-500">Open Team Directory &amp; Area-Wise Excel Reporting</p>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Sync Pill + Quick Excel Download -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                        <i data-lucide="globe" class="w-3.5 h-3.5 text-indigo-600"></i>
+                        <span>Open Link Access</span>
+                    </span>
+
+                    <button id="db-status-pill" type="button" data-tab-target="settings"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100">
+                        <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span id="db-status-text">Local Mode</span>
+                    </button>
+
+                    <button id="btn-header-import" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Upload Excel</span>
+                        <span class="sm:hidden">Upload</span>
+                    </button>
+
+                    <button id="btn-header-excel" type="button"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition cursor-pointer">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Download Area Excel</span>
+                        <span class="sm:hidden">Excel</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <nav class="flex items-center gap-1 -mb-px overflow-x-auto" aria-label="Primary navigation">
+                <button type="button" data-tab="add"
+                    class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer border-indigo-600 text-indigo-600">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    <span>Add Designer</span>
+                </button>
+                <button type="button" data-tab="directory"
+                    class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer border-transparent text-slate-600 hover:text-slate-900">
+                    <i data-lucide="table-2" class="w-4 h-4"></i>
+                    <span>Directory &amp; Reports</span>
+                    <span id="nav-designer-count" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-700 font-semibold">0</span>
+                </button>
+                <button type="button" data-tab="settings"
+                    class="nav-tab inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition whitespace-nowrap cursor-pointer border-transparent text-slate-600 hover:text-slate-900">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                    <span>Settings</span>
+                    <span id="nav-team-count" class="px-1.5 py-0.5 text-[11px] rounded-full bg-slate-100 text-slate-700 font-semibold">0</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- ======================================================================= -->
+    <!-- MAIN CONTENT                                                            -->
+    <!-- ======================================================================= -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- =================================================================== -->
+        <!-- TAB 1: ADD INTERIOR DESIGNER                                        -->
+        <!-- =================================================================== -->
+        <section id="panel-add" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- Entry Form -->
+                <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 to-white flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h2 class="text-base font-bold text-slate-900">Add Interior Designer</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Anyone with this link can add or edit entries. Fields marked <span class="text-rose-500 font-semibold">*</span> are mandatory.</p>
+                        </div>
+                        <span class="text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full">
+                            4 Mandatory &bull; 4 Optional
+                        </span>
+                    </div>
+
+                    <form id="designer-form" class="p-6 space-y-5" novalidate>
+                        <!-- Duplicate Alert -->
+                        <div id="duplicate-alert" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                            <div id="duplicate-alert-msg"></div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 1. Name of the Person (Mandatory) -->
+                            <div>
+                                <label for="add-person-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Name of the Person <span class="text-rose-500">*</span>
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                    <input id="add-person-name" type="text" required placeholder="e.g. Rohan Sharma"
+                                        class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                </div>
+                            </div>
+
+                            <!-- 2. Name of the Firm (Mandatory) -->
+                            <div>
+                                <label for="add-firm-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Name of the Firm <span class="text-rose-500">*</span>
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                    <input id="add-firm-name" type="text" required placeholder="e.g. Studio Design Spaces"
+                                        class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 3. Area of the Firm (Mandatory) -->
+                            <div>
+                                <label for="add-area" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Area of the Firm <span class="text-rose-500">*</span>
+                                    <span class="font-normal text-slate-400">(Creates Excel tab)</span>
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                    <input id="add-area" type="text" required list="area-suggestions-datalist"
+                                        placeholder="e.g. Andheri, Bandra, Powai"
+                                        class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                </div>
+                                <!-- Quick clickable chips for existing areas -->
+                                <div id="quick-area-chips" class="mt-2 flex flex-wrap gap-1.5"></div>
+                            </div>
+
+                            <!-- 4. East or West (Not Mandatory) -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    East or West <span class="font-normal text-slate-400">(Optional)</span>
+                                </label>
+                                <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="East or West">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="add-east-west" value="" checked class="peer sr-only" />
+                                        <div class="text-center rounded-xl border border-slate-300 bg-white py-2.5 px-2 text-xs font-semibold text-slate-600 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                                            None
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="add-east-west" value="East" class="peer sr-only" />
+                                        <div class="text-center rounded-xl border border-slate-300 bg-white py-2.5 px-2 text-xs font-semibold text-slate-600 peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                                            East
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="add-east-west" value="West" class="peer sr-only" />
+                                        <div class="text-center rounded-xl border border-slate-300 bg-white py-2.5 px-2 text-xs font-semibold text-slate-600 peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-700 transition">
+                                            West
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- 5. Mobile Number (Not Mandatory) -->
+                            <div>
+                                <label for="add-mobile" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Mobile Number <span class="font-normal text-slate-400">(Optional)</span>
+                                </label>
+                                <div class="relative">
+                                    <i data-lucide="phone" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                                    <input id="add-mobile" type="tel" inputmode="tel" placeholder="e.g. 9876543210"
+                                        class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                </div>
+                            </div>
+
+                            <!-- Location / Region Filter Group (Mandatory) -->
+                            <div>
+                                <label for="add-region" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Location / Region <span class="text-rose-500">*</span>
+                                </label>
+                                <select id="add-region" required
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                                    <option value="">— Select Location / Region —</option>
+                                    <option value="Up To Mahim Town">Up To Mahim Town</option>
+                                    <option value="Bandra / Khar / Santacruz">Bandra / Khar / Santacruz</option>
+                                    <option value="Juhu / Vile Parle East &amp; West">Juhu / Vile Parle East &amp; West</option>
+                                    <option value="Andheri East">Andheri East</option>
+                                    <option value="Andheri West">Andheri West</option>
+                                    <option value="Goregaon / Kandivali / Malad">Goregaon / Kandivali / Malad</option>
+                                    <option value="Borivali">Borivali</option>
+                                    <option value="Bhayander / Dahisar / Mira Road">Bhayander / Dahisar / Mira Road</option>
+                                    <option value="Eastern Line">Eastern Line</option>
+                                    <option value="Navi Mumbai">Navi Mumbai</option>
+                                    <option value="Thane">Thane</option>
+                                    <option value="No Addresses">No Addresses</option>
+                                    <option value="Pune">Pune</option>
+                                    <option value="Nashik">Nashik</option>
+                                    <option value="Outstation">Outstation</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 6. Address of the Firm (Not Mandatory) -->
+                        <div>
+                            <label for="add-address" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Address of the Firm <span class="font-normal text-slate-400">(Optional)</span>
+                            </label>
+                            <textarea id="add-address" rows="2" placeholder="Shop/Office No., Building, Landmark, Pin Code..."
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
+                        </div>
+
+                        <!-- 7. Remarks (Not Mandatory) -->
+                        <div>
+                            <label for="add-remarks" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Remarks <span class="font-normal text-slate-400">(Optional)</span>
+                            </label>
+                            <textarea id="add-remarks" rows="2" placeholder="Any notes, specialty, meeting status, or follow-up remarks..."
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
+                        </div>
+
+                        <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
+                            <button id="btn-reset-form" type="button"
+                                class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                                Clear Form
+                            </button>
+                            <button id="btn-save-designer" type="submit"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 transition cursor-pointer">
+                                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                <span>Save Interior Designer</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Right Sidebar: Area Overview & Quick Excel Download -->
+                <aside class="lg:col-span-4 space-y-5">
+                    <!-- Quick KPIs -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">Database Overview</h3>
+                            <button type="button" data-tab-target="directory"
+                                class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+                                View All &rarr;
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="rounded-xl bg-indigo-50 border border-indigo-100 p-3.5">
+                                <p class="text-[11px] font-semibold text-indigo-700 uppercase tracking-wide">Total Designers</p>
+                                <p id="kpi-total-designers" class="text-2xl font-extrabold text-indigo-950 mt-1">0</p>
+                            </div>
+                            <div class="rounded-xl bg-emerald-50 border border-emerald-100 p-3.5">
+                                <p class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wide">Unique Areas</p>
+                                <p id="kpi-total-areas" class="text-2xl font-extrabold text-emerald-950 mt-1">0</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                                <p class="text-[11px] font-semibold text-slate-600">East</p>
+                                <p id="kpi-east-count" class="text-lg font-bold text-slate-900 mt-0.5">0</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                                <p class="text-[11px] font-semibold text-slate-600">West</p>
+                                <p id="kpi-west-count" class="text-lg font-bold text-slate-900 mt-0.5">0</p>
+                            </div>
+                        </div>
+
+                        <button id="btn-sidebar-excel" type="button"
+                            class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700 transition cursor-pointer shadow-sm">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            <span>Download Area-Wise Excel (.xlsx)</span>
+                        </button>
+                    </div>
+
+                    <!-- Recent Entries -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">Recently Added</h3>
+                            <span class="text-[11px] text-slate-400">Latest 5</span>
+                        </div>
+                        <div id="recent-designers-list" class="space-y-2.5 text-xs">
+                            <p class="text-slate-400 py-3 text-center">No entries yet.</p>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: DIRECTORY & AREA-WISE EXCEL REPORTING                        -->
+        <!-- =================================================================== -->
+        <section id="panel-directory" class="tab-panel hidden space-y-5">
+
+            <!-- Area-Wise Excel Report Banner -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Area-Wise Excel Reporting</span>
+                        </h2>
+                        <p id="excel-preview-text" class="text-xs text-slate-500 mt-1">
+                            Each unique Area of the Firm is created as its own sheet tab inside the downloaded Excel file.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 cursor-pointer">
+                            <input id="chk-include-summary" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <span>Include "Area Summary" tab</span>
+                        </label>
+
+                        <button id="btn-export-excel-all" type="button"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 transition cursor-pointer">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Download Excel (Area Tabs)</span>
+                        </button>
+
+                        <button id="btn-export-excel-filtered" type="button"
+                            class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition cursor-pointer">
+                            <i data-lucide="filter" class="w-3.5 h-3.5"></i>
+                            <span>Export Filtered</span>
+                        </button>
+
+                        <button id="btn-directory-import" type="button"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Upload Excel (Sheet-Wise)</span>
+                        </button>
+
+                        <button id="btn-export-csv" type="button"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                            <span>CSV</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive Area Sheet Tabs Preview -->
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Filter by Area Tab</span>
+                        <span id="area-tab-count-label" class="text-[11px] text-slate-500">0 areas</span>
+                    </div>
+                    <div id="area-tabs-strip" class="flex items-center gap-2 overflow-x-auto pb-1">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
+                    <div class="lg:col-span-3 relative">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                        <input id="filter-search" type="search" placeholder="Search person, firm, area, mobile, address, remarks..."
+                            class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filter-area"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">All Areas</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-3">
+                        <select id="filter-region" aria-label="Filter by Area Group / Region"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">All Locations / Regions</option>
+                            <option value="Up To Mahim Town">Up To Mahim Town</option>
+                            <option value="Bandra / Khar / Santacruz">Bandra / Khar / Santacruz</option>
+                            <option value="Juhu / Vile Parle East &amp; West">Juhu / Vile Parle East &amp; West</option>
+                            <option value="Andheri East">Andheri East</option>
+                            <option value="Andheri West">Andheri West</option>
+                            <option value="Goregaon / Kandivali / Malad">Goregaon / Kandivali / Malad</option>
+                            <option value="Borivali">Borivali</option>
+                            <option value="Bhayander / Dahisar / Mira Road">Bhayander / Dahisar / Mira Road</option>
+                            <option value="Eastern Line">Eastern Line</option>
+                            <option value="Navi Mumbai">Navi Mumbai</option>
+                            <option value="Thane">Thane</option>
+                            <option value="No Addresses">No Addresses</option>
+                            <option value="Pune">Pune</option>
+                            <option value="Nashik">Nashik</option>
+                            <option value="Outstation">Outstation</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2">
+                        <select id="filter-zone"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">All (East &amp; West)</option>
+                            <option value="East">East Only</option>
+                            <option value="West">West Only</option>
+                            <option value="__none__">Not Specified</option>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-2 flex items-center justify-end gap-2">
+                        <button id="btn-clear-filters" type="button"
+                            class="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                            Reset Filters
+                        </button>
+                        <button type="button" data-tab-target="add"
+                            class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 transition cursor-pointer">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            <span>Add</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Directory Table (Desktop) & Cards (Mobile) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                    <p id="directory-results-count" class="text-xs font-semibold text-slate-600">Showing 0 entries</p>
+                    <button id="btn-refresh-data" type="button"
+                        class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+
+                <!-- Desktop Table -->
+                <div class="hidden md:block overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4 w-12">#</th>
+                                <th class="py-3 px-4">Name of the Person</th>
+                                <th class="py-3 px-4">Name of the Firm</th>
+                                <th class="py-3 px-4">Area &amp; East/West</th>
+                                <th class="py-3 px-4">Mobile Number</th>
+                                <th class="py-3 px-4">Address of the Firm</th>
+                                <th class="py-3 px-4">Remarks</th>
+                                <th class="py-3 px-4 text-right w-28">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="directory-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile Cards -->
+                <div id="directory-cards-list" class="md:hidden divide-y divide-slate-100">
+                    <!-- Rendered dynamically -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="directory-empty-state" class="hidden py-14 px-6 text-center">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                        <i data-lucide="folder-open" class="w-6 h-6"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-900">No interior designers found</h3>
+                    <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Add your first interior designer or clear active filters to view entries.</p>
+                    <button type="button" data-tab-target="add"
+                        class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>Add Interior Designer</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: SETTINGS (SALES TEAM MANAGEMENT + SUPABASE + GITHUB LINK)    -->
+        <!-- =================================================================== -->
+        <section id="panel-settings" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- Left: Sales Team People (Add & Delete) -->
+                <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-indigo-50/70 to-white">
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="users" class="w-5 h-5 text-indigo-600"></i>
+                            <span>Sales Team People</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Add or delete sales team people available for tagging entries.</p>
+                    </div>
+
+                    <div class="p-6 space-y-5">
+                        <form id="sales-team-form" class="space-y-3 bg-slate-50 border border-slate-200 rounded-xl p-4" novalidate>
+                            <p class="text-xs font-bold text-slate-800">Add Sales Team Person</p>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <input id="team-name" type="text" required placeholder="Full Name *"
+                                    class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                <input id="team-role" type="text" placeholder="Role (e.g. Sales Rep)"
+                                    class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                                <input id="team-phone" type="tel" placeholder="Phone (Optional)"
+                                    class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                            </div>
+                            <button type="submit"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 transition cursor-pointer">
+                                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                <span>Add Sales Person</span>
+                            </button>
+                        </form>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-2.5">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Current Sales Team</h3>
+                                <span id="settings-team-count" class="text-xs font-semibold text-slate-600">0 people</span>
+                            </div>
+                            <div id="sales-team-list" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Supabase Database & GitHub Link Setup -->
+                <div class="lg:col-span-6 space-y-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                        <div class="px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-emerald-50/70 to-white">
+                            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="database" class="w-5 h-5 text-emerald-600"></i>
+                                <span>Supabase Cloud Connection</span>
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Connect your shared PostgreSQL database so everyone with the link shares live data.</p>
+                        </div>
+
+                        <form id="supabase-settings-form" class="p-6 space-y-4" novalidate>
+                            <div id="settings-connection-banner" class="hidden rounded-xl border p-3 text-xs font-medium"></div>
+
+                            <div>
+                                <label for="set-supabase-url" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Supabase Project URL
+                                </label>
+                                <input id="set-supabase-url" type="url" placeholder="https://your-project-id.supabase.co"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                            </div>
+
+                            <div>
+                                <label for="set-supabase-key" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Supabase Anon Public Key
+                                </label>
+                                <textarea id="set-supabase-key" rows="3" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-mono text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <button id="btn-save-supabase" type="submit"
+                                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer">
+                                    <i data-lucide="plug-zap" class="w-3.5 h-3.5"></i>
+                                    <span>Save &amp; Test Connection</span>
+                                </button>
+
+                                <button id="btn-copy-team-link" type="button"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition cursor-pointer">
+                                    <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                                    <span>Copy Shareable Link</span>
+                                </button>
+
+                                <button id="btn-clear-supabase" type="button"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+                                    <span>Disconnect</span>
+                                </button>
+                            </div>
+
+                            <!-- Sync Local Entries Banner -->
+                            <div id="sync-local-box" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3.5 space-y-2">
+                                <p id="sync-local-text" class="text-xs font-medium text-amber-900"></p>
+                                <button id="btn-sync-local" type="button"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-xs font-semibold text-white hover:bg-amber-700 cursor-pointer">
+                                    <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                                    <span>Upload Local Entries to Supabase</span>
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- GitHub Pages & Schema Info -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-2.5 text-xs text-slate-600">
+                        <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="github" class="w-4 h-4 text-slate-800"></i>
+                            <span>GitHub Pages Team Setup</span>
+                        </h3>
+                        <p>1. Run <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">supabase/schema.sql</code> in your Supabase SQL Editor.</p>
+                        <p>2. Either paste your Supabase URL &amp; Anon Key into <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">js/config.js</code> (<code class="font-mono">DEFAULT_SETTINGS</code>) before pushing to GitHub, <strong>or</strong> click <strong>Copy Shareable Link</strong> above after connecting.</p>
+                        <p>3. Anyone opening the link can immediately add entries, edit entries, and download area-wise Excel reports.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ======================================================================= -->
+    <!-- EDIT DESIGNER MODAL                                                     -->
+    <!-- ======================================================================= -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
+        <div class="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 id="edit-modal-title" class="text-base font-bold text-slate-900">Edit Interior Designer Entry</h3>
+                    <p class="text-xs text-slate-500">Update any details below and save changes.</p>
+                </div>
+                <button id="btn-close-edit-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="edit-designer-form" class="p-6 space-y-4 overflow-y-auto" novalidate>
+                <input id="edit-id" type="hidden" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-person-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Name of the Person <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="edit-person-name" type="text" required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                    </div>
+
+                    <div>
+                        <label for="edit-firm-name" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Name of the Firm <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="edit-firm-name" type="text" required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-area" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Area of the Firm <span class="text-rose-500">*</span>
+                        </label>
+                        <input id="edit-area" type="text" required list="area-suggestions-datalist"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                    </div>
+
+                    <div>
+                        <label for="edit-east-west" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            East or West <span class="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <select id="edit-east-west"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">Not Specified</option>
+                            <option value="East">East</option>
+                            <option value="West">West</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="edit-mobile" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Mobile Number <span class="font-normal text-slate-400">(Optional)</span>
+                        </label>
+                        <input id="edit-mobile" type="tel" inputmode="tel"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none" />
+                    </div>
+
+                    <div>
+                        <label for="edit-region" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            Location / Region <span class="text-rose-500">*</span>
+                        </label>
+                        <select id="edit-region" required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="">— Select Location / Region —</option>
+                            <option value="Up To Mahim Town">Up To Mahim Town</option>
+                            <option value="Bandra / Khar / Santacruz">Bandra / Khar / Santacruz</option>
+                            <option value="Juhu / Vile Parle East &amp; West">Juhu / Vile Parle East &amp; West</option>
+                            <option value="Andheri East">Andheri East</option>
+                            <option value="Andheri West">Andheri West</option>
+                            <option value="Goregaon / Kandivali / Malad">Goregaon / Kandivali / Malad</option>
+                            <option value="Borivali">Borivali</option>
+                            <option value="Bhayander / Dahisar / Mira Road">Bhayander / Dahisar / Mira Road</option>
+                            <option value="Eastern Line">Eastern Line</option>
+                            <option value="Navi Mumbai">Navi Mumbai</option>
+                            <option value="Thane">Thane</option>
+                            <option value="No Addresses">No Addresses</option>
+                            <option value="Pune">Pune</option>
+                            <option value="Nashik">Nashik</option>
+                            <option value="Outstation">Outstation</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="edit-address" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Address of the Firm <span class="font-normal text-slate-400">(Optional)</span>
+                    </label>
+                    <textarea id="edit-address" rows="2"
+                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label for="edit-remarks" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                        Remarks <span class="font-normal text-slate-400">(Optional)</span>
+                    </label>
+                    <textarea id="edit-remarks" rows="2"
+                        class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button id="btn-cancel-edit" type="button"
+                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button id="btn-submit-edit" type="submit"
+                        class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm cursor-pointer">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                        <span>Save Changes</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- SHEET-WISE EXCEL IMPORT MODAL                                           -->
+    <!-- ======================================================================= -->
+    <div id="import-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+        <div class="w-full max-w-4xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-indigo-50/80 to-white">
+                <div>
+                    <h3 id="import-modal-title" class="text-base font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="file-up" class="w-5 h-5 text-indigo-600"></i>
+                        <span>Upload Excel &amp; Punch Sheet-Wise into Database</span>
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Reads every sheet tab in your Excel workbook and maps each sheet to its Location / Region.</p>
+                </div>
+                <button id="btn-close-import-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-5 overflow-y-auto flex-1">
+                <!-- File Dropzone / Picker -->
+                <div class="rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 p-5 text-center space-y-2.5">
+                    <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto">
+                        <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <label for="import-file-input"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm cursor-pointer">
+                            <i data-lucide="folder-open" class="w-4 h-4"></i>
+                            <span>Choose Excel File (.xlsx / .xls)</span>
+                        </label>
+                        <input id="import-file-input" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+                    </div>
+                    <p id="import-file-label" class="text-xs text-slate-500">No file chosen yet. Each sheet tab will be detected automatically.</p>
+                </div>
+
+                <!-- Import Options -->
+                <div id="import-options-bar" class="hidden flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
+                    <div class="flex flex-wrap items-center gap-4 text-xs font-medium text-slate-700">
+                        <label class="inline-flex items-center gap-2 cursor-pointer">
+                            <input id="chk-import-autofill" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <span>Auto-fill blank Area from sheet name &amp; missing Person/Firm fallback</span>
+                        </label>
+                        <label class="inline-flex items-center gap-2 cursor-pointer">
+                            <input id="chk-import-skip-dups" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <span>Skip duplicates already in database</span>
+                        </label>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-import-select-all" type="button" class="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">Select All</button>
+                        <span class="text-slate-300">&bull;</span>
+                        <button id="btn-import-select-none" type="button" class="text-xs font-semibold text-slate-600 hover:underline cursor-pointer">Deselect All</button>
+                    </div>
+                </div>
+
+                <!-- Sheet Mapping Table -->
+                <div id="import-sheets-section" class="hidden space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sheet-Wise Location / Region Mapping</h4>
+                        <span id="import-summary-text" class="text-xs font-semibold text-indigo-700">0 rows ready</span>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                                    <th class="py-2.5 px-3 w-10">Use</th>
+                                    <th class="py-2.5 px-3">Excel Sheet Tab</th>
+                                    <th class="py-2.5 px-3 w-20">Rows</th>
+                                    <th class="py-2.5 px-3">Target Location / Region <span class="text-rose-500">*</span></th>
+                                    <th class="py-2.5 px-3">Detected Columns</th>
+                                </tr>
+                            </thead>
+                            <tbody id="import-sheets-body" class="divide-y divide-slate-100">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Sample Preview -->
+                <div id="import-preview-section" class="hidden space-y-2">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Sample Data Preview (First 5 Rows)</h4>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                                    <th class="py-2 px-3">Sheet</th>
+                                    <th class="py-2 px-3">Person</th>
+                                    <th class="py-2 px-3">Firm</th>
+                                    <th class="py-2 px-3">Area</th>
+                                    <th class="py-2 px-3">E/W</th>
+                                    <th class="py-2 px-3">Location / Region</th>
+                                    <th class="py-2 px-3">Mobile</th>
+                                </tr>
+                            </thead>
+                            <tbody id="import-preview-body" class="divide-y divide-slate-100">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+                <p id="import-warning-text" class="text-xs text-slate-500">Select an Excel file to preview sheets before punching into the database.</p>
+                <div class="flex items-center gap-2.5">
+                    <button id="btn-cancel-import" type="button"
+                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        Cancel
+                    </button>
+                    <button id="btn-run-import" type="button" disabled
+                        class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 text-xs font-semibold text-white hover:bg-indigo-700 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i data-lucide="database-zap" class="w-4 h-4"></i>
+                        <span id="btn-run-import-label">Punch into Database</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- DELETE CONFIRMATION MODAL                                               -->
+    <!-- ======================================================================= -->
+    <div id="delete-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs modal-backdrop" role="dialog" aria-modal="true">
+        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 id="delete-modal-title" class="text-sm font-bold text-slate-900">Delete Entry?</h3>
+                    <p id="delete-modal-message" class="text-xs text-slate-600 mt-1">This action cannot be undone.</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button id="btn-cancel-delete" type="button"
+                    class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    Cancel
+                </button>
+                <button id="btn-confirm-delete" type="button"
+                    class="px-4 py-2 rounded-xl bg-rose-600 text-xs font-semibold text-white hover:bg-rose-700 cursor-pointer">
+                    Delete
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <script type="module" src="js/app.js?v=6"></script>
+</body>
+</html>
