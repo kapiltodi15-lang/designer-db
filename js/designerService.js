@@ -3,8 +3,8 @@
  * Uses Supabase PostgreSQL when configured, with automatic localStorage fallback.
  */
 
-import { STORAGE_KEYS, isSupabaseConfigured } from './config.js?v=6';
-import { getSupabaseClient } from './supabaseClient.js?v=6';
+import { STORAGE_KEYS, isSupabaseConfigured } from './config.js?v=7';
+import { getSupabaseClient } from './supabaseClient.js?v=7';
 
 function generateId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -351,6 +351,39 @@ export async function deleteDesigner(id) {
     const list = readLocalDesigners().filter((item) => item.id !== id);
     writeLocalDesigners(list);
     return { source: 'local' };
+}
+
+export async function bulkDeleteDesigners(ids) {
+    const uniqueIds = Array.from(new Set((ids || []).filter(Boolean)));
+    if (uniqueIds.length === 0) {
+        return { source: 'local', deleted: 0 };
+    }
+
+    const client = getSupabaseClient();
+    if (client && isSupabaseConfigured()) {
+        const CHUNK_SIZE = 100;
+        let deleted = 0;
+
+        for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+            const slice = uniqueIds.slice(i, i + CHUNK_SIZE);
+            const { error } = await client
+                .from('interior_designers')
+                .delete()
+                .in('id', slice);
+
+            if (error) {
+                throw new Error(error.message || 'Failed to delete selected entries from Supabase.');
+            }
+            deleted += slice.length;
+        }
+
+        return { source: 'supabase', deleted };
+    }
+
+    const idSet = new Set(uniqueIds);
+    const remaining = readLocalDesigners().filter((item) => !idSet.has(item.id));
+    writeLocalDesigners(remaining);
+    return { source: 'local', deleted: uniqueIds.length };
 }
 
 export async function bulkCreateDesigners(records, onProgress = null) {

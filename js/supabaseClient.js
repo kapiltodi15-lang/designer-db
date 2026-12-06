@@ -2,7 +2,7 @@
  * Lazy Supabase Client & Connection Health Check
  */
 
-import { isSupabaseConfigured, loadSettings } from './config.js?v=6';
+import { isSupabaseConfigured, loadSettings } from './config.js?v=7';
 
 let cachedClient = null;
 let cachedKey = '';

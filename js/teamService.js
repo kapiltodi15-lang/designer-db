@@ -3,8 +3,8 @@
  * Allows adding and deleting sales team members with Supabase + localStorage fallback.
  */
 
-import { STORAGE_KEYS, isSupabaseConfigured } from './config.js?v=6';
-import { getSupabaseClient } from './supabaseClient.js?v=6';
+import { STORAGE_KEYS, isSupabaseConfigured } from './config.js?v=7';
+import { getSupabaseClient } from './supabaseClient.js?v=7';
 
 function generateId() {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {

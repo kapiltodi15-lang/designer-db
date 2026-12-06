@@ -4,9 +4,10 @@ import {
     isSupabaseConfigured,
     loadSettings,
     saveSettings,
-} from './config.js?v=6';
+} from './config.js?v=7';
 import {
     bulkCreateDesigners,
+    bulkDeleteDesigners,
     createDesigner,
     deleteDesigner,
     getLocalDesignerCount,
@@ -16,22 +17,22 @@ import {
     normalizePhoneDigits,
     syncLocalDesignersToSupabase,
     updateDesigner,
-} from './designerService.js?v=6';
+} from './designerService.js?v=7';
 import {
     exportDesignersByAreaToExcel,
     exportDesignersToCsv,
     groupDesignersByArea,
-} from './exportService.js?v=6';
+} from './exportService.js?v=7';
 import {
     buildImportBatch,
     parseExcelWorkbook,
-} from './importService.js?v=6';
-import { testSupabaseConnection } from './supabaseClient.js?v=6';
+} from './importService.js?v=7';
+import { testSupabaseConnection } from './supabaseClient.js?v=7';
 import {
     addSalesMember,
     deleteSalesMember,
     listSalesTeam,
-} from './teamService.js?v=6';
+} from './teamService.js?v=7';
 
 // ============================================================================
 // APPLICATION STATE
@@ -711,16 +712,70 @@ function closeEditModal() {
     $('#edit-modal').classList.add('hidden');
 }
 
-function openDeleteModal({ type, id, label }) {
-    state.pendingDelete = { type, id, label };
-    $('#delete-modal-title').textContent = type === 'team' ? 'Delete Sales Team Person?' : 'Delete Interior Designer?';
-    $('#delete-modal-message').textContent = `Are you sure you want to remove "${label}"? This action cannot be undone.`;
+function findMatchingDbIdsForSelectedSheets(selectedSheets) {
+    if (!Array.isArray(selectedSheets) || selectedSheets.length === 0) return [];
+
+    const matchedIds = [];
+    for (const item of state.designers) {
+        const itemRegion = String(item.region || '').trim();
+        const itemAreaLower = normalizeAreaText(item.area).toLowerCase();
+
+        const matchesAny = selectedSheets.some((sheet) => {
+            const targetRegion = String(sheet.mappedRegion || '').trim();
+            const sheetAreaLower = normalizeAreaText(sheet.sheetName).toLowerCase();
+            if (targetRegion) {
+                if (itemRegion && itemRegion === targetRegion) return true;
+                if (!itemRegion && matchesRegionFilter(item, targetRegion)) return true;
+            }
+            return Boolean(sheetAreaLower && itemAreaLower === sheetAreaLower);
+        });
+
+        if (matchesAny) {
+            matchedIds.push(item.id);
+        }
+    }
+    return matchedIds;
+}
+
+function openDeleteModal({ type, id = '', label = '', selectedSheets = [], matchedDbIds = [] }) {
+    state.pendingDelete = { type, id, label, selectedSheets, matchedDbIds };
+    const secondaryBtn = $('#btn-secondary-delete');
+    const confirmBtn = $('#btn-confirm-delete');
+
+    secondaryBtn.classList.add('hidden');
+    confirmBtn.textContent = 'Delete';
+
+    if (type === 'import-tabs') {
+        const tabNames = selectedSheets.map((s) => s.sheetName).join(', ');
+        $('#delete-modal-title').textContent = `Delete ${selectedSheets.length} Selected Sheet ${selectedSheets.length === 1 ? 'Tab' : 'Tabs'}?`;
+
+        if (matchedDbIds.length > 0) {
+            $('#delete-modal-message').textContent =
+                `Selected: ${tabNames}. Remove from upload list only, or also delete ${matchedDbIds.length} matching entries from the database?`;
+            secondaryBtn.textContent = 'Remove Tab(s) Only';
+            secondaryBtn.classList.remove('hidden');
+            confirmBtn.textContent = `Delete Tab(s) & ${matchedDbIds.length} DB Entries`;
+        } else {
+            $('#delete-modal-message').textContent =
+                `Remove selected sheet tab(s) (${tabNames}) from this upload list?`;
+            confirmBtn.textContent = selectedSheets.length === 1 ? 'Delete Tab' : `Delete ${selectedSheets.length} Tabs`;
+        }
+    } else if (type === 'team') {
+        $('#delete-modal-title').textContent = 'Delete Sales Team Person?';
+        $('#delete-modal-message').textContent = `Are you sure you want to remove "${label}"? This action cannot be undone.`;
+    } else {
+        $('#delete-modal-title').textContent = 'Delete Interior Designer?';
+        $('#delete-modal-message').textContent = `Are you sure you want to remove "${label}"? This action cannot be undone.`;
+    }
+
     $('#delete-modal').classList.remove('hidden');
     refreshIcons();
 }
 
 function closeDeleteModal() {
     state.pendingDelete = null;
+    $('#btn-secondary-delete').classList.add('hidden');
+    $('#btn-confirm-delete').textContent = 'Delete';
     $('#delete-modal').classList.add('hidden');
 }
 
@@ -741,6 +796,8 @@ function renderImportModal() {
     const previewSection = $('#import-preview-section');
     const runBtn = $('#btn-run-import');
     const runLabel = $('#btn-run-import-label');
+    const deleteTabsBtn = $('#btn-delete-import-tabs');
+    const deleteTabsLabel = $('#btn-delete-import-tabs-label');
     const warningEl = $('#import-warning-text');
 
     if (!wb) {
@@ -750,6 +807,8 @@ function renderImportModal() {
         previewSection.classList.add('hidden');
         runBtn.disabled = true;
         runLabel.textContent = 'Punch into Database';
+        deleteTabsBtn.disabled = true;
+        deleteTabsLabel.textContent = 'Delete';
         warningEl.textContent = 'Select an Excel file to preview sheets before punching into the database.';
         return;
     }
@@ -796,6 +855,10 @@ function renderImportModal() {
             `;
         })
         .join('');
+
+    const selectedSheetsCount = wb.sheets.filter((s) => s.selected).length;
+    deleteTabsBtn.disabled = selectedSheetsCount === 0;
+    deleteTabsLabel.textContent = selectedSheetsCount > 0 ? `Delete (${selectedSheetsCount})` : 'Delete';
 
     const autoFillMissing = Boolean($('#chk-import-autofill')?.checked);
     const skipDuplicates = Boolean($('#chk-import-skip-dups')?.checked);
@@ -1102,19 +1165,58 @@ function bindEvents() {
         if (e.target === $('#delete-modal')) closeDeleteModal();
     });
 
+    $('#btn-secondary-delete').addEventListener('click', () => {
+        if (!state.pendingDelete || state.pendingDelete.type !== 'import-tabs') return;
+        const selectedNames = new Set(state.pendingDelete.selectedSheets.map((s) => s.sheetName));
+        if (state.importWorkbook) {
+            state.importWorkbook.sheets = state.importWorkbook.sheets.filter((s) => !selectedNames.has(s.sheetName));
+            if (state.importWorkbook.sheets.length === 0) {
+                state.importWorkbook = null;
+                $('#import-file-input').value = '';
+            }
+        }
+        closeDeleteModal();
+        renderImportModal();
+        showToast(`Removed ${selectedNames.size} selected ${selectedNames.size === 1 ? 'tab' : 'tabs'} from upload list.`, 'info');
+    });
+
     $('#btn-confirm-delete').addEventListener('click', async () => {
         if (!state.pendingDelete) return;
-        const { type, id } = state.pendingDelete;
+        const { type, id, selectedSheets, matchedDbIds } = state.pendingDelete;
         try {
-            if (type === 'team') {
+            if (type === 'import-tabs') {
+                const selectedNames = new Set((selectedSheets || []).map((s) => s.sheetName));
+                let deletedDbCount = 0;
+                if (Array.isArray(matchedDbIds) && matchedDbIds.length > 0) {
+                    const res = await bulkDeleteDesigners(matchedDbIds);
+                    deletedDbCount = res.deleted;
+                }
+                if (state.importWorkbook) {
+                    state.importWorkbook.sheets = state.importWorkbook.sheets.filter((s) => !selectedNames.has(s.sheetName));
+                    if (state.importWorkbook.sheets.length === 0) {
+                        state.importWorkbook = null;
+                        $('#import-file-input').value = '';
+                    }
+                }
+                closeDeleteModal();
+                await refreshAllData();
+                renderImportModal();
+                if (deletedDbCount > 0) {
+                    showToast(`Deleted ${deletedDbCount} database entries and removed ${selectedNames.size} ${selectedNames.size === 1 ? 'tab' : 'tabs'}.`, 'success');
+                } else {
+                    showToast(`Deleted ${selectedNames.size} selected ${selectedNames.size === 1 ? 'tab' : 'tabs'} from upload list.`, 'success');
+                }
+            } else if (type === 'team') {
                 await deleteSalesMember(id);
+                closeDeleteModal();
+                await refreshAllData();
                 showToast('Sales team person deleted.', 'success');
             } else {
                 await deleteDesigner(id);
+                closeDeleteModal();
+                await refreshAllData();
                 showToast('Interior designer deleted.', 'success');
             }
-            closeDeleteModal();
-            await refreshAllData();
         } catch (err) {
             showToast(err.message || 'Delete failed.', 'error');
         }
@@ -1297,6 +1399,21 @@ function bindEvents() {
             showToast(err.message || 'Excel import failed.', 'error');
             renderImportModal();
         }
+    });
+
+    $('#btn-delete-import-tabs').addEventListener('click', () => {
+        if (!state.importWorkbook) return;
+        const selectedSheets = state.importWorkbook.sheets.filter((s) => s.selected);
+        if (selectedSheets.length === 0) {
+            showToast('Select at least one sheet tab to delete.', 'warning');
+            return;
+        }
+        const matchedDbIds = findMatchingDbIdsForSelectedSheets(selectedSheets);
+        openDeleteModal({
+            type: 'import-tabs',
+            selectedSheets,
+            matchedDbIds,
+        });
     });
 
     // Escape key closes open modals

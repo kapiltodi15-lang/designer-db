@@ -4,8 +4,8 @@
  * auto-detects headers, maps each sheet to REGION_FILTER_OPTIONS, and prepares rows for bulk insert.
  */
 
-import { REGION_FILTER_OPTIONS } from './config.js?v=6';
-import { normalizeAreaText, normalizePhoneDigits } from './designerService.js?v=6';
+import { REGION_FILTER_OPTIONS } from './config.js?v=7';
+import { normalizeAreaText, normalizePhoneDigits } from './designerService.js?v=7';
 
 const HEADER_ALIASES = {
     person_name: [
